@@ -199,6 +199,30 @@ function M:receive_messages(callback)
   end
 end
 
+--- Receive a single response (convenience method for single-turn queries)
+-- Calls on_message for each message and on_done when a ResultMessage is received.
+-- @param on_message function(message) Called for each message
+-- @param on_done function(result, err) Called when ResultMessage is received or on error
+function M:receive_response(on_message, on_done)
+  local result_received = false
+  self:receive_messages(function(message, err)
+    if result_received then return end
+    if err then
+      result_received = true
+      on_done(nil, err)
+      return
+    end
+    on_message(message)
+    -- Check if message is a ResultMessage (either by metatable or by type field)
+    local is_result = types.is_type(message, types.ResultMessage)
+      or (type(message) == "table" and message.type == "result")
+    if is_result then
+      result_received = true
+      on_done(message, nil)
+    end
+  end)
+end
+
 --- Send a query (follow-up message)
 -- @param prompt string The message to send
 -- @param session_id string|nil Session ID (default "default")

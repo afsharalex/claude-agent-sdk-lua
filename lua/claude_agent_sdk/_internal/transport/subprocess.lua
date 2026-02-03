@@ -85,7 +85,7 @@ local function build_command_args(options, is_streaming)
     table.insert(args, "stream-json")
   else
     table.insert(args, "--print")
-    table.insert(args, "-")
+    table.insert(args, "--")
   end
 
   -- Verbose mode for message output
@@ -123,7 +123,7 @@ local function build_command_args(options, is_streaming)
 
   -- Max budget
   if options.max_budget_usd then
-    table.insert(args, "--max-budget")
+    table.insert(args, "--max-budget-usd")
     table.insert(args, tostring(options.max_budget_usd))
   end
 
@@ -148,28 +148,22 @@ local function build_command_args(options, is_streaming)
     if type(options.tools) == "table" and options.tools.type == "preset" then
       table.insert(args, "--tools-preset")
       table.insert(args, options.tools.preset)
-    elseif type(options.tools) == "table" then
-      for _, tool in ipairs(options.tools) do
-        table.insert(args, "--tools")
-        table.insert(args, tool)
-      end
+    elseif type(options.tools) == "table" and #options.tools > 0 then
+      table.insert(args, "--tools")
+      table.insert(args, table.concat(options.tools, ","))
     end
   end
 
   -- Allowed tools
   if options.allowed_tools and #options.allowed_tools > 0 then
-    for _, tool in ipairs(options.allowed_tools) do
-      table.insert(args, "--allowed-tools")
-      table.insert(args, tool)
-    end
+    table.insert(args, "--allowedTools")
+    table.insert(args, table.concat(options.allowed_tools, ","))
   end
 
   -- Disallowed tools
   if options.disallowed_tools and #options.disallowed_tools > 0 then
-    for _, tool in ipairs(options.disallowed_tools) do
-      table.insert(args, "--disallowed-tools")
-      table.insert(args, tool)
-    end
+    table.insert(args, "--disallowedTools")
+    table.insert(args, table.concat(options.disallowed_tools, ","))
   end
 
   -- MCP servers
@@ -204,7 +198,7 @@ local function build_command_args(options, is_streaming)
 
   -- Fork session
   if options.fork_session then
-    table.insert(args, "--fork")
+    table.insert(args, "--fork-session")
   end
 
   -- Additional directories
@@ -227,20 +221,18 @@ local function build_command_args(options, is_streaming)
     table.insert(args, options.settings)
   end
 
-  -- Setting sources
+  -- Setting sources (always include, can be empty)
+  local sources_value = ""
   if options.setting_sources and #options.setting_sources > 0 then
-    for _, source in ipairs(options.setting_sources) do
-      table.insert(args, "--setting-source")
-      table.insert(args, source)
-    end
+    sources_value = table.concat(options.setting_sources, ",")
   end
+  table.insert(args, "--setting-sources")
+  table.insert(args, sources_value)
 
   -- Betas
   if options.betas and #options.betas > 0 then
-    for _, beta in ipairs(options.betas) do
-      table.insert(args, "--beta")
-      table.insert(args, beta)
-    end
+    table.insert(args, "--betas")
+    table.insert(args, table.concat(options.betas, ","))
   end
 
   -- Permission prompt tool name
@@ -260,11 +252,16 @@ local function build_command_args(options, is_streaming)
     table.insert(args, tostring(options.max_thinking_tokens))
   end
 
-  -- Output format (structured output)
+  -- Output format (structured output with JSON schema)
   if options.output_format then
-    local json = require("claude_agent_sdk._internal.message_parser").json
-    table.insert(args, "--output-format-json")
-    table.insert(args, json.encode(options.output_format))
+    if type(options.output_format) == "table" and options.output_format.type == "json_schema" then
+      local schema = options.output_format.schema
+      if schema then
+        local json = require("claude_agent_sdk._internal.message_parser").json
+        table.insert(args, "--json-schema")
+        table.insert(args, json.encode(schema))
+      end
+    end
   end
 
   -- Enable file checkpointing
@@ -281,10 +278,11 @@ local function build_command_args(options, is_streaming)
 
   -- Plugins
   if options.plugins and #options.plugins > 0 then
-    local json = require("claude_agent_sdk._internal.message_parser").json
     for _, plugin in ipairs(options.plugins) do
-      table.insert(args, "--plugin")
-      table.insert(args, json.encode(plugin))
+      if type(plugin) == "table" and plugin.type == "local" and plugin.path then
+        table.insert(args, "--plugin-dir")
+        table.insert(args, plugin.path)
+      end
     end
   end
 
