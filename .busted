@@ -1,0 +1,18 @@
+return {
+  default = {
+    verbose = true,
+    coverage = false,
+    lpath = "./lua/?.lua;./lua/?/init.lua",
+    pattern = "_spec%.lua$",
+  },
+  unit = {
+    verbose = true,
+    lpath = "./lua/?.lua;./lua/?/init.lua",
+    ROOT = { "spec/unit" },
+  },
+  integration = {
+    verbose = true,
+    lpath = "./lua/?.lua;./lua/?/init.lua",
+    ROOT = { "spec/integration" },
+  },
+}

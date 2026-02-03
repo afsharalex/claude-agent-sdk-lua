@@ -1,0 +1,57 @@
+# Lua compiled files
+*.luac
+luac.out
+
+# LuaRocks
+*.rock
+*.rockspec.lock
+lua_modules/
+.luarocks/
+
+# Test coverage
+luacov.stats.out
+luacov.report.out
+coverage/
+
+# Editor and IDE
+.idea/
+*.swp
+*.swo
+*~
+.vscode/
+*.sublime-project
+*.sublime-workspace
+tags
+TAGS
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Neovim
+.nvim/
+*.shada
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+*.bak
+
+# Build artifacts
+dist/
+build/
+
+# Documentation generated
+doc/
+docs/html/
+
+# Local environment
+.env
+.env.local
+*.local.lua
