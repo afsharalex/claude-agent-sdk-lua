@@ -91,11 +91,7 @@ local function build_command_args(options, is_streaming)
   -- Verbose mode for message output
   table.insert(args, "--verbose")
 
-  -- Working directory
-  if options.cwd then
-    table.insert(args, "--cwd")
-    table.insert(args, tostring(options.cwd))
-  end
+  -- Note: cwd is handled via spawn options, not CLI flag
 
   -- Model
   if options.model then

@@ -87,8 +87,10 @@ end
 -- @param data table Raw message data
 -- @return UserMessage
 function M.parse_user_message(data)
+  -- CLI sends nested structure: {type: "user", message: {role, content, ...}}
+  local message = data.message or data
   return types.UserMessage.new({
-    content = M.parse_content(data.content),
+    content = M.parse_content(message.content),
     uuid = data.uuid,
     parent_tool_use_id = data.parent_tool_use_id,
     tool_use_result = data.tool_use_result,
@@ -99,11 +101,13 @@ end
 -- @param data table Raw message data
 -- @return AssistantMessage
 function M.parse_assistant_message(data)
+  -- CLI sends nested structure: {type: "assistant", message: {model, content, ...}}
+  local message = data.message or data
   return types.AssistantMessage.new({
-    content = M.parse_content(data.content or {}),
-    model = data.model or "",
+    content = M.parse_content(message.content or {}),
+    model = message.model or "",
     parent_tool_use_id = data.parent_tool_use_id,
-    error = data.error,
+    error = message.error,
   })
 end
 

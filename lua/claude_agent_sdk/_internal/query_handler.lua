@@ -627,18 +627,52 @@ end
 
 --- Send a user message
 -- @param message string|table The message to send
+-- @param session_id string|nil Session ID (default "default")
 -- @param callback function(err) Callback when message is sent
-function M:send_message(message, callback)
+function M:send_message(message, session_id, callback)
+  -- Handle optional session_id argument
+  if type(session_id) == "function" then
+    callback = session_id
+    session_id = "default"
+  end
   callback = callback or function() end
+  session_id = session_id or "default"
 
   local msg
   if type(message) == "string" then
+    -- Format message according to CLI streaming protocol
     msg = {
       type = "user",
-      content = message,
+      message = {
+        role = "user",
+        content = message,
+      },
+      parent_tool_use_id = vim.NIL,  -- JSON null
+      session_id = session_id,
     }
-  else
-    msg = message
+  elseif type(message) == "table" then
+    -- If it's already a structured message, ensure proper format
+    if message.message then
+      -- Already has nested message structure
+      msg = message
+      if not msg.session_id then
+        msg.session_id = session_id
+      end
+      if msg.parent_tool_use_id == nil then
+        msg.parent_tool_use_id = vim.NIL
+      end
+    else
+      -- Legacy format - wrap content in message object
+      msg = {
+        type = message.type or "user",
+        message = {
+          role = "user",
+          content = message.content,
+        },
+        parent_tool_use_id = message.parent_tool_use_id or vim.NIL,
+        session_id = message.session_id or session_id,
+      }
+    end
   end
 
   local json_str = message_parser.encode(msg) .. "\n"

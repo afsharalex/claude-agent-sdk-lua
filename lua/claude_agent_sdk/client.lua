@@ -159,7 +159,7 @@ function M:connect(prompt, callback)
 
       -- Send initial prompt if provided
       if prompt then
-        self._handler:send_message(prompt, function(send_err)
+        self._handler:send_message(prompt, "default", function(send_err)
           callback(send_err)
         end)
       else
@@ -240,19 +240,8 @@ function M:query(prompt, session_id, callback)
     return
   end
 
-  -- Build message with session ID if not default
-  local message
-  if session_id == "default" then
-    message = prompt
-  else
-    message = {
-      type = "user",
-      content = prompt,
-      session_id = session_id,
-    }
-  end
-
-  self._handler:send_message(message, callback)
+  -- Pass prompt and session_id to handler (handler formats the message)
+  self._handler:send_message(prompt, session_id, callback)
 end
 
 --- Interrupt the current operation
