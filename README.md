@@ -4,76 +4,47 @@ A Lua port of the Claude Agent SDK, optimized for **Neovim** integration while m
 
 ## Features
 
-- **One-shot queries** - Simple fire-and-forget API for quick interactions
-- **Interactive client** - Bidirectional conversation support with context preservation
-- **MCP tools** - Create custom in-process tools using the Model Context Protocol
+- **One-shot queries** - Simple API for quick interactions
+- **Interactive client** - Multi-turn conversations with context preservation
+- **MCP tools** - Create custom in-process tools
 - **Permission callbacks** - Fine-grained control over tool execution
-- **Hooks system** - Intercept and modify tool execution at various stages
-- **Full type system** - Comprehensive type definitions for all SDK structures
+- **Hooks system** - Intercept and modify operations
+- **Full type system** - Comprehensive type definitions
 
-## Requirements
+## Quick Start
 
-### Neovim (Recommended)
+### Installation
 
-- Neovim 0.9+ (uses built-in `vim.loop` and `vim.json`)
-- Claude Code CLI installed (`npm install -g @anthropic-ai/claude-code`)
-
-### Standalone Lua
-
-- Lua 5.1+ or LuaJIT
-- [luv](https://github.com/luvit/luv) for async I/O
-- [lua-cjson](https://github.com/mpx/lua-cjson) or [dkjson](https://github.com/LuaDist/dkjson) for JSON
-- Claude Code CLI installed
-
-## Installation
-
-### For Neovim (lazy.nvim)
-
+**Neovim (lazy.nvim):**
 ```lua
-{
-  "afsharalex/claude-agent-sdk-lua",
-  config = function()
-    -- SDK is ready to use
-  end,
-}
+{ "afsharalex/claude-agent-sdk-lua" }
 ```
 
-### For Neovim (packer.nvim)
-
-```lua
-use "afsharalex/claude-agent-sdk-lua"
-```
-
-### Via LuaRocks
-
+**LuaRocks:**
 ```bash
 luarocks install claude-agent-sdk
 ```
 
-### Manual Installation
-
-Clone the repository and add it to your Lua path:
+### Prerequisites
 
 ```bash
-git clone https://github.com/afsharalex/claude-agent-sdk-lua.git
+npm install -g @anthropic-ai/claude-code
 ```
 
-## Quick Start
-
-### One-shot Query
+### Basic Usage
 
 ```lua
 local sdk = require("claude_agent_sdk")
 
 sdk.query({
   prompt = "What is 2 + 2?",
-  on_message = function(message)
-    if sdk.is_assistant_message(message) then
-      print("Claude: " .. sdk.get_text(message))
+  on_message = function(msg)
+    if sdk.is_assistant_message(msg) then
+      print(sdk.get_text(msg))
     end
   end,
   on_done = function(result)
-    print("Cost: $" .. (result.total_cost_usd or 0))
+    print("Done!")
   end,
 })
 ```
@@ -81,156 +52,66 @@ sdk.query({
 ### Interactive Client
 
 ```lua
-local sdk = require("claude_agent_sdk")
-
 local client = sdk.ClaudeSDKClient.new(sdk.ClaudeAgentOptions.new({
-  allowed_tools = { "Read", "Write" },
-  cwd = vim.fn.getcwd(),
+  allowed_tools = { "Read", "Glob" },
 }))
 
-client:connect(nil, function(err)
-  if err then
-    print("Error: " .. tostring(err))
-    return
+client:on_message(function(msg)
+  if sdk.is_assistant_message(msg) then
+    print(sdk.get_text(msg))
   end
-
-  client:query("Create a hello.txt file", function() end)
 end)
 
-client:receive_messages(function(message, err)
-  if sdk.is_assistant_message(message) then
-    print(sdk.get_text(message))
-  elseif sdk.is_result_message(message) then
-    client:disconnect()
+client:connect("Hello!", function(err)
+  if not err then
+    client:query("What files are here?", function() end)
   end
 end)
 ```
 
-### Custom MCP Tools
+## Documentation
 
-```lua
-local sdk = require("claude_agent_sdk")
+| Document | Description |
+|----------|-------------|
+| [Getting Started](docs/getting-started.md) | Step-by-step tutorial |
+| [API Reference](docs/reference.md) | Complete API documentation |
+| [Examples](examples/) | Working code examples |
 
--- Create a calculator tool
-local add = sdk.tool("add", "Add two numbers", {
-  a = "number",
-  b = "number",
-})(function(args, callback)
-  callback(sdk.text_content(tostring(args.a + args.b)))
-end)
+### How-To Guides
 
--- Create an MCP server
-local calculator = sdk.create_sdk_mcp_server("calc", "1.0.0", { add })
+- [Streaming & Interactive Client](docs/guides/streaming.md)
+- [Custom MCP Tools](docs/guides/custom-tools.md)
+- [Permission Callbacks](docs/guides/permissions.md)
+- [Hooks System](docs/guides/hooks.md)
+- [Session Management](docs/guides/sessions.md)
+- [Error Handling](docs/guides/error-handling.md)
 
--- Use in a query
-sdk.query({
-  prompt = "What is 15 + 27?",
-  options = sdk.ClaudeAgentOptions.new({
-    mcp_servers = { calc = calculator },
-    allowed_tools = { "mcp__calc__add" },
-  }),
-  on_message = function(message) end,
-  on_done = function(result) end,
-})
-```
+### Additional Resources
 
-### Permission Callbacks
-
-```lua
-local sdk = require("claude_agent_sdk")
-
-local function permission_callback(tool_name, input, context, callback)
-  -- Allow read operations
-  if tool_name == "Read" or tool_name == "Glob" then
-    callback(sdk.PermissionResultAllow.new())
-    return
-  end
-
-  -- Deny dangerous operations
-  if tool_name == "Bash" then
-    callback(sdk.PermissionResultDeny.new({
-      message = "Bash commands not allowed",
-    }))
-    return
-  end
-
-  -- Prompt user for other tools (in Neovim)
-  vim.ui.select({ "Allow", "Deny" }, {
-    prompt = "Allow " .. tool_name .. "?",
-  }, function(choice)
-    if choice == "Allow" then
-      callback(sdk.PermissionResultAllow.new())
-    else
-      callback(sdk.PermissionResultDeny.new({ message = "User denied" }))
-    end
-  end)
-end
-
-sdk.query({
-  prompt = "Read the README and summarize it",
-  options = sdk.ClaudeAgentOptions.new({
-    can_use_tool = permission_callback,
-    allowed_tools = { "Read", "Glob", "Bash" },
-  }),
-  on_message = function(message) end,
-  on_done = function(result) end,
-})
-```
-
-## API Reference
-
-### Main Functions
-
-- `sdk.query(opts)` - Run a one-shot query
-- `sdk.ClaudeSDKClient.new(options, transport)` - Create an interactive client
-
-### Type Checking
-
-- `sdk.is_type(value, type_name)` - Check if value is of a specific type
-- `sdk.is_assistant_message(msg)` - Check for AssistantMessage
-- `sdk.is_result_message(msg)` - Check for ResultMessage
-- `sdk.get_text(msg)` - Extract text from AssistantMessage
-- `sdk.get_tool_uses(msg)` - Get tool uses from AssistantMessage
-
-### Tool Support
-
-- `sdk.tool(name, description, schema)` - Create a tool decorator
-- `sdk.create_sdk_mcp_server(name, version, tools)` - Create an MCP server
-- `sdk.text_content(text)` - Create text tool response
-- `sdk.error_content(message)` - Create error tool response
-
-### Types
-
-All types from the Python SDK are available:
-
-- **Messages**: `UserMessage`, `AssistantMessage`, `SystemMessage`, `ResultMessage`, `StreamEvent`
-- **Content Blocks**: `TextBlock`, `ThinkingBlock`, `ToolUseBlock`, `ToolResultBlock`
-- **Permissions**: `PermissionResultAllow`, `PermissionResultDeny`, `ToolPermissionContext`
-- **Hooks**: `HookMatcher`, `HookContext`, various hook input/output types
-- **Options**: `ClaudeAgentOptions`, `McpSdkServerConfig`, etc.
-
-### Errors
-
-- `ClaudeSDKError` - Base error class
-- `CLIConnectionError` - Connection failures
-- `CLINotFoundError` - CLI executable not found
-- `ProcessError` - Process execution errors
-- `CLIJSONDecodeError` - JSON parsing errors
-- `MessageParseError` - Message parsing errors
+- [Architecture](ARCHITECTURE.md) - Design decisions
+- [Contributing](CONTRIBUTING.md) - Development guide
+- [Python SDK Parity](docs/parity.md) - Feature comparison
 
 ## Examples
 
-See the `examples/` directory for more detailed examples:
+| Example | Description |
+|---------|-------------|
+| [01_simple](examples/01_simple/) | Basic one-shot query |
+| [02_streaming](examples/02_streaming/) | Interactive client |
+| [03_custom_tools](examples/03_custom_tools/) | MCP tool creation |
+| [04_permissions](examples/04_permissions/) | Permission control |
+| [05_hooks](examples/05_hooks/) | Hook system |
+| [06_error_handling](examples/06_error_handling/) | Error patterns |
+| [07_sessions](examples/07_sessions/) | Session management |
+| [08_neovim](examples/08_neovim/) | Neovim integration |
 
-- `quick_start.lua` - Basic query usage
-- `streaming_client.lua` - Interactive client with multiple turns
-- `mcp_tools.lua` - Custom MCP tool creation
-- `permission_callback.lua` - Permission control
-- `hooks.lua` - Hook system usage
+## Requirements
+
+**Neovim:** 0.9+ (uses built-in `vim.loop` and `vim.json`)
+
+**Standalone Lua:** 5.1+ with [luv](https://github.com/luvit/luv) and [lua-cjson](https://github.com/mpx/lua-cjson)
 
 ## Testing
-
-Run tests with [busted](https://lunarmodules.github.io/busted/):
 
 ```bash
 busted spec/unit/
@@ -238,7 +119,7 @@ busted spec/unit/
 
 ## License
 
-MIT License - see LICENSE file for details.
+MIT License - see [LICENSE](LICENSE) for details.
 
 ## Credits
 
